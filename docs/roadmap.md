@@ -25,7 +25,7 @@
 - [x] Click feedback on UI interactions
 - [x] Volume control via rotary encoder
 - [x] Audio asset pipeline with EBU R128 loudness normalisation
-- [x] Offline Piper TTS pipeline (Swedish + English) with flash/SD split
+- [x] Host-side TTS pipeline (Swedish + English) with flash/SD split
 - [x] Hand-recorded WAV overrides (recording > TTS at each storage layer)
 - [ ] Record short clips from INMP441 into RAM
 - [ ] Playback recorded clips

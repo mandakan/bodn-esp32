@@ -1,6 +1,6 @@
 ---
 name: add-story
-description: Author a new branching narrative for Story Mode, or add recorded narration to an existing one. Use when writing a new story script, porting a public-domain tale, or replacing Piper TTS lines with human recordings. Covers the script.py schema, TTS generation, hand-recorded overrides, and the SD package layout the device expects.
+description: Author a new branching narrative for Story Mode, or add recorded narration to an existing one. Use when writing a new story script, porting a public-domain tale, or replacing TTS lines with human recordings. Covers the script.py schema, TTS generation, hand-recorded overrides, and the SD package layout the device expects.
 ---
 
 # Add a story
@@ -98,8 +98,8 @@ STORY = {
    uv run python tools/generate_story_tts.py --dry-run       # preview
    uv run python tools/generate_story_tts.py                  # all stories
    ```
-   Output: `build/story_tts_raw/<story_id>/{sv,en}/*.wav` at Piper's
-   native sample rate.
+   Output: `build/story_tts_raw/<story_id>/{sv,en}/*.wav` at
+   24 kHz.
 4. Convert to device format (16 kHz mono PCM) and assemble the package:
    ```bash
    uv run python tools/convert_audio.py
@@ -124,8 +124,8 @@ assets/stories/<story_id>/recordings/{sv,en}/<node_id>_choices.wav
 ```
 
 Filenames must match the node id exactly. `convert_audio.py` normalises
-the recording to 16 kHz mono PCM with the same `loudnorm` filter as the
-TTS pipeline, so levels stay consistent. Coverage is incremental — record
+the recording to 16 kHz mono PCM with `loudnorm`, close to the level of
+the generated TTS. Coverage is incremental — record
 one node, the rest stay on TTS.
 
 **Footgun**: if you change `text` in the script after recording, the old
@@ -134,15 +134,13 @@ affected file.
 
 ## Tuning prose for TTS
 
-Piper reads punctuation literally; short sentences sound better than long
-ones. Defaults in `tools/generate_story_tts.py`:
+Punctuation controls the pace, and short sentences sound better than long
+ones. `{pause}` inserts 0.8 s of silence, `{pause 1.5}` as many seconds as it
+says. Stories are read with `story_prompt` from `assets/audio/tts.json`.
 
-- `length_scale = 1.2` (gentle storytelling pace)
-- `0.4 s` silence between sentences
-- `0.8 s` silence at `{pause}` markers
-
-Override per story by adding `prosody` keys to the STORY dict only if a
-story needs a different feel.
+Override per story by adding a `tts_prompt` dict (`sv`, `en`) to the STORY dict
+only if a story needs a different feel. One or two sentences: the model reads
+long instructions aloud.
 
 ## Invariants
 

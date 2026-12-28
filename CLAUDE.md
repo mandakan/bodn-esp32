@@ -17,7 +17,7 @@
 - **Performance**: follow `docs/PERFORMANCE_GUIDELINES.md` and apply the `perf-review` skill to new/changed firmware. Top rules: event-driven over polling, cooperative async tasks, no full-screen redraws every frame. Three pitfalls: (1) single `_dirty` flag on multi-region screens — use a section bitmask (§3.05); (2) bundling cheap I2C LED writes with expensive NeoPixel writes (§3.2); (3) updating game/timing state in `render()` instead of `update()` — skipped renders drift (§3.3). Keep animated dirty rects ≤ 50 full-width rows (1 DMA chunk, ~1 ms). Pre-render scaled icons/text as sprites in `enter()` via `make_icon_sprite()` / `make_label_sprite()`; blit per frame.
 - **Thermal safety**: the LiPo charger (BL4054B) and battery have NO hardware thermal protection — software is the only safeguard. Any new peripheral that draws significant power (LEDs, motors, RF) **must** be added to the power-shedding logic in `main.py` `housekeeping_task()`. Non-critical loads are disabled at ≥ 50 °C (critical) and the device deep-sleeps at ≥ 60 °C (emergency). See `docs/hardware.md` § "Thermal protection" for the escalation table.
 - **i18n**: all user-facing UI strings go through `bodn/i18n.py` (`t("key")`); never hardcode display text. Swedish is the default, English is secondary. Keys follow `screen_concept` naming. When adding strings, add to **both** `firmware/bodn/lang/sv.py` and `en.py` — see the `add-i18n-string` skill. Extended glyphs for å, ä, ö, Å, Ä, Ö are in `bodn/ui/font_ext.py`. The web UI stays in English (parent-facing).
-- **TTS and hand-recordings**: two offline Piper TTS pipelines feed spoken audio — i18n TTS (`tools/generate_tts.py`) and story TTS (`tools/generate_story_tts.py`). Any TTS line can be overridden by dropping a WAV in the matching recordings directory; filenames must match the TTS key/node exactly. `bodn.assets.resolve_voice()` resolves `recording > TTS`, SD first then flash. See the `tts-pipeline` skill for the generate → convert → sync procedure and the recording override footgun.
+- **TTS and hand-recordings**: two host-side pipelines feed spoken audio, both through Google Cloud Text-to-Speech (`tools/google_tts.py`; voice and reading instructions in `assets/audio/tts.json`). The device only plays finished WAVs — i18n TTS (`tools/generate_tts.py`) and story TTS (`tools/generate_story_tts.py`). Any TTS line can be overridden by dropping a WAV in the matching recordings directory; filenames must match the TTS key/node exactly. `bodn.assets.resolve_voice()` resolves `recording > TTS`, SD first then flash. See the `tts-pipeline` skill for the generate → convert → sync procedure and the recording override footgun.
 
 ## Project overview
 
@@ -191,6 +191,7 @@ bodn-esp32/
 │  │  ├─ style.css          # responsive layout (sidebar on >=768px, wrap on mobile)
 │  │  ├─ app.js             # client-side logic
 │  │  └─ login.html         # PIN entry page (self-contained)
+│  ├─ google_tts.py         # shared speech synthesis for the two generators
 │  ├─ generate_tts.py       # generate i18n TTS WAVs from STRINGS dicts
 │  ├─ generate_story_tts.py # generate story narration TTS from story scripts
 │  ├─ convert_audio.py      # convert all audio sources to device format
@@ -316,7 +317,7 @@ uv run python tools/ota-push.py 192.168.1.42  # specific IP
 uv run python tools/ota-push.py --wokwi        # Wokwi (localhost:9080)
 
 # TTS pipeline (generate spoken audio from i18n strings + story scripts)
-# Install Piper TTS once: pip install piper-tts
+# Needs gcloud and GOOGLE_CLOUD_PROJECT: see tools/google_tts.py
 uv run python tools/generate_tts.py               # generate i18n TTS WAVs
 uv run python tools/generate_tts.py --dry-run     # preview without generating
 uv run python tools/generate_tts.py --lang sv      # Swedish only

@@ -11,7 +11,7 @@ A colourful, tactile device that grows with a child (starting around age 4):
 - **Press buttons and turn knobs** → hear sounds, see colours and animations
 - **Play games** → Simon memory, Mystery Box discovery, Flöde flow puzzles, Rule Follow, Garden of Life, Soundboard, Spaceship cockpit, Story Mode, High-Five Friends, Sequencer, Tone Lab (free-play sound design), Blippa (free-play NFC)
 - **NFC card games** → scan physical cards for Sortera (classification) and Räkna (math); launcher cards start any game mode (PN532 reader + NTAG213 stickers)
-- **Offline spoken audio** → Piper TTS generates Swedish and English narration for game instructions and stories; hand-recorded WAVs can transparently override any line
+- **Offline spoken audio** → Google Cloud Text-to-Speech generates Swedish and English narration for game instructions and stories; hand-recorded WAVs can transparently override any line
 - **Parental controls** → session time limits, break enforcement, quiet hours, lockdown, NFC tag provisioning — all configured from a phone via a local web UI
 
 ## Hardware
@@ -425,7 +425,9 @@ building → emoji icon conversion. Each step skips up-to-date files automatical
 
 ## Stories and TTS
 
-Two offline TTS pipelines generate spoken audio with [Piper TTS](https://github.com/rhasspy/piper):
+Two host-side TTS pipelines generate spoken audio with [Google Cloud Text-to-Speech](https://cloud.google.com/text-to-speech/docs/gemini-tts)
+(Gemini 2.5 Pro TTS, voice Sulafat). The device only plays the finished WAVs. Setup is
+described in `tools/google_tts.py`:
 
 - **i18n TTS** (`tools/generate_tts.py`) — game instructions, safety alerts, and
   overlay phrases from the `STRINGS` dicts in `firmware/bodn/lang/`. Safety-critical

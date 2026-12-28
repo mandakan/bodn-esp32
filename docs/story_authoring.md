@@ -96,7 +96,7 @@ The TTS generator constructs narrated choice sentences differently per language 
 
 ## Writing for TTS
 
-All narration and choice labels are spoken aloud by Piper TTS. The text you write is the exact input to the speech synthesiser. This makes pronunciation a first-class concern.
+All narration and choice labels are spoken aloud by Google Cloud Text-to-Speech. The text you write is the exact input to the speech synthesiser. This makes pronunciation a first-class concern.
 
 ### Localising names
 
@@ -149,13 +149,12 @@ uv run python tools/generate_story_tts.py --force --story my_story
 
 ### Pacing and prosody
 
-The TTS generator automatically applies storytelling-friendly pacing:
+Stories are read with the `story_prompt` instructions in `assets/audio/tts.json`:
 
-- **Slower speech rate** — 20% slower than default (suitable for ages 3-5)
-- **Inter-sentence pauses** — 0.4s of silence between sentences for breathing room
-- **Dramatic pause markers** — `{pause}` in text inserts a 0.8s pause
+- **Calm pace** and a clear pause after every full stop, both asked for in the instructions
+- **Dramatic pause markers** — `{pause}` in text inserts 0.8s of silence
 
-These defaults produce narration that sounds like someone *telling* a story, not reading a text aloud. A child needs time to absorb each sentence before the next one begins.
+These produce narration that sounds like someone *telling* a story, not reading a text aloud. A child needs time to absorb each sentence before the next one begins.
 
 #### Using `{pause}` markers
 
@@ -180,30 +179,26 @@ You can specify a custom duration in seconds: `{pause 1.5}` for a 1.5-second pau
 Colons deserve special attention. TTS engines often rush through a colon without enough pause, making direct speech blend into the preceding sentence. Always add `{pause}` after a colon that introduces spoken words.
 
 **When NOT to use pauses:**
-- Between every sentence (the automatic inter-sentence silence handles this)
+- Between every sentence (the reading instructions handle this)
 - In choice labels (these should be concise and direct)
 
-#### Per-story prosody tuning
+#### Per-story reading instructions
 
-Each story can override the global defaults via a `prosody` key:
+A story can replace the shared instructions with its own via a `tts_prompt` key:
 
 ```python
 STORY = {
     "id": "my_story",
     # ...
-    "prosody": {
-        "length_scale": 1.3,        # 30% slower (default: 1.2)
-        "sentence_silence": 0.5,     # 500ms between sentences (default: 0.4)
+    "tts_prompt": {
+        "sv": "Läs långsamt och mjukt, som en godnattsaga för små barn.",
+        "en": "Read slowly and softly, like a bedtime story for small children.",
     },
 }
 ```
 
-| Setting | Default | Range | Effect |
-|---------|---------|-------|--------|
-| `length_scale` | 1.2 | 0.8-1.5 | Speech rate. Higher = slower. 1.0 is normal speed. |
-| `sentence_silence` | 0.4 | 0-1.0 | Seconds of silence between sentences. |
-
-Start with the defaults. Only tune if the preview sounds too fast or too slow for your story's mood. A calm bedtime story might use `1.3`; an action sequence could drop to `1.1`.
+Keep it to a sentence or two: the model reads long instructions aloud. Start without it.
+Only add it if the preview does not fit the mood of your story.
 
 ## Adapting public domain works
 

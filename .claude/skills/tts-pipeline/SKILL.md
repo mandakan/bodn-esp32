@@ -1,15 +1,28 @@
 ---
 name: tts-pipeline
-description: Generate, convert, and sync Piper TTS audio for i18n strings and story narration. Use when adding or changing i18n keys on the TTS allowlist, authoring/editing story scripts, adding hand-recorded overrides, or when the device is missing spoken prompts. Covers generate_tts.py, generate_story_tts.py, convert_audio.py, and sd-sync.py.
+description: Generate, convert, and sync TTS audio for i18n strings and story narration. Use when adding or changing i18n keys on the TTS allowlist, authoring/editing story scripts, adding hand-recorded overrides, or when the device is missing spoken prompts. Covers generate_tts.py, generate_story_tts.py, convert_audio.py, and sd-sync.py.
 ---
 
 # TTS pipeline
 
-Two offline TTS pipelines feed the device, both powered by Piper TTS. Audio
+Two host-side TTS pipelines feed the device, both through Google Cloud
+Text-to-Speech (Gemini 2.5 Pro TTS, voice Sulafat; `tools/google_tts.py`). Audio
 always goes through `bodn.assets.resolve_voice()` at runtime — SD first, flash
 fallback, with hand-recordings shadowing TTS at each layer.
 
-Install Piper once: `pip install piper-tts`.
+Setup once: `gcloud auth login`, a Google Cloud project with
+`texttospeech.googleapis.com` and `aiplatform.googleapis.com` enabled, and
+`export GOOGLE_CLOUD_PROJECT=<project id>`.
+
+- Voice and reading instructions are in `assets/audio/tts.json` (`voices`). Keep
+  the instructions to a sentence or two: the model reads long ones aloud.
+- Words played after one another go in a `groups` list there, so they are said in
+  one request and sound alike.
+- Two takes are never the same. Do not use `--force` on clips someone has
+  listened to and approved; regenerate one with `--key KEY --force` instead
+  (a key in a group brings its whole group).
+- Listen to every new clip. The tools catch empty and overlong takes, not wrong
+  pronunciation.
 
 ## i18n TTS (game instructions, system alerts)
 
@@ -54,7 +67,7 @@ Any TTS line can be replaced with a human recording — no code change needed.
   (use the `_choices` suffix for choice narration)
 
 Filenames must match the TTS key/node **exactly**. `convert_audio.py`
-normalises the recording to 16 kHz mono PCM with loudnorm (same as TTS) into
+normalises the recording to 16 kHz mono PCM with loudnorm into
 `build/sounds/recordings/…` or `build/stories/{id}/recordings/…`.
 
 **Footgun:** if the source text changes after recording, the old recording

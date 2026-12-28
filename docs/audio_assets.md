@@ -95,7 +95,7 @@ Requires `ffmpeg` (`brew install ffmpeg`).
 
 Generates TTS narration for Story Mode. Discovers stories from `assets/stories/*/script.py`
 and the built-in flash story, extracts per-node text and choice labels, and generates WAVs
-via Piper TTS with storytelling prosody (slower pace, sentence pauses).
+via Google Cloud Text-to-Speech with the `story_prompt` instructions in `assets/audio/tts.json`.
 
 Output: `build/story_tts/{lang}/story_{id}_{node}.wav` (+ `_choices.wav` variants).
 Converted to `build/tts_converted/` by `convert_audio.py`, then synced to SD card.

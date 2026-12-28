@@ -3,16 +3,17 @@
 TTS audio generator for Bodn Story Mode.
 
 Discovers story scripts from assets/stories/*/script.py, extracts narration
-text and choice labels per language, and generates WAV files via Piper TTS.
+text and choice labels per language, and generates WAV files with Google Cloud
+Text-to-Speech. Setup: see tools/google_tts.py. Voice: assets/audio/tts.json.
 
-Output (per-story directories, Piper native sample rate):
+Output (per-story directories, 24 kHz):
   Scene narration → build/story_tts_raw/{story_id}/{lang}/{node_id}.wav
   Choice labels   → build/story_tts_raw/{story_id}/{lang}/{node_id}_choices.wav
 
 These are converted to 16 kHz PCM by convert_audio.py and assembled into
 self-contained story packages under build/stories/.
 
-Incremental: text hashes cached in build/story_tts_hashes.json.
+Incremental: hashes of text and voice are cached in build/story_tts_hashes.json.
 
 Usage:
   uv run python tools/generate_story_tts.py
@@ -23,30 +24,20 @@ Usage:
 """
 
 import argparse
-import hashlib
 import json
 import re
 import sys
-import wave
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import google_tts
 
 REPO_ROOT = Path(__file__).parent.parent
 STORIES_DIR = REPO_ROOT / "assets" / "stories"
 OUTPUT_DIR = REPO_ROOT / "build" / "story_tts_raw"
 HASHES_JSON = REPO_ROOT / "build" / "story_tts_hashes.json"
-VOICES_DIR = Path.home() / ".cache" / "piper"
+TTS_JSON = REPO_ROOT / "assets" / "audio" / "tts.json"
 
-# Voice config — same models as the main TTS pipeline
-VOICES = {
-    "sv": {"model": "sv_SE-alma-medium"},
-    "en": {"model": "en_US-amy-medium"},
-}
-
-# --- Prosody defaults (storytelling pace for ages 3-5) ---
-# length_scale > 1.0 = slower speech.  1.2 is a gentle storytelling pace.
-DEFAULT_LENGTH_SCALE = 1.2
-# Silence inserted between sentences (seconds).
-DEFAULT_SENTENCE_SILENCE = 0.4
 # Silence inserted where the author places a {pause} marker (seconds).
 DEFAULT_PAUSE_SILENCE = 0.8
 # Regex matching {pause} or {pause 1.2} markers in story text.
@@ -88,32 +79,6 @@ def save_hashes(hashes):
     HASHES_JSON.write_text(json.dumps(hashes, indent=2, ensure_ascii=False) + "\n")
 
 
-def text_hash(text, prosody=None):
-    """Hash text + prosody settings so changes to either trigger regeneration."""
-    h = hashlib.md5(text.encode())
-    if prosody:
-        h.update(json.dumps(prosody, sort_keys=True).encode())
-    return h.hexdigest()[:12]
-
-
-def ensure_voice(model_name):
-    """Download voice model if not cached. Returns loaded PiperVoice."""
-    from piper.download_voices import download_voice
-    from piper.voice import PiperVoice
-
-    VOICES_DIR.mkdir(parents=True, exist_ok=True)
-    model_path = VOICES_DIR / f"{model_name}.onnx"
-    if not model_path.exists():
-        print(f"  downloading voice {model_name} → {VOICES_DIR}/")
-        download_voice(model_name, VOICES_DIR)
-    return PiperVoice.load(model_path)
-
-
-def make_silence(seconds, sample_rate):
-    """Generate silent PCM bytes (16-bit mono)."""
-    return b"\x00\x00" * int(sample_rate * seconds)
-
-
 def split_on_pauses(text):
     """Split text on {pause} markers.
 
@@ -136,53 +101,19 @@ def split_on_pauses(text):
     return segments
 
 
-def generate_wav(text, voice, out_path, dry_run, prosody=None):
-    """Synthesize text to WAV with storytelling prosody.
-
-    Supports:
-    - length_scale: speech rate (> 1.0 = slower, default 1.2)
-    - sentence_silence: pause between sentences in seconds (default 0.4)
-    - {pause} / {pause 1.5} markers in text for longer dramatic pauses
-    """
-    if dry_run:
-        print(f"  would generate  {out_path.relative_to(REPO_ROOT)}")
-        return True
-
-    from piper.config import SynthesisConfig
-
-    prosody = prosody or {}
-    length_scale = prosody.get("length_scale", DEFAULT_LENGTH_SCALE)
-    sentence_silence = prosody.get("sentence_silence", DEFAULT_SENTENCE_SILENCE)
-    syn_cfg = SynthesisConfig(length_scale=length_scale)
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    segments = split_on_pauses(text)
-
+def generate_wav(text, voice, prompt, out_path):
+    """Synthesize text to WAV, with silence at its {pause} markers."""
+    clip = google_tts.silence(0)
     try:
-        with wave.open(str(out_path), "wb") as wav_file:
-            sr = voice.config.sample_rate
-            wav_file.setframerate(sr)
-            wav_file.setsampwidth(2)  # 16-bit
-            wav_file.setnchannels(1)  # mono
-
-            for seg_idx, (seg_text, pause_after) in enumerate(segments):
-                # Synthesize segment sentence by sentence with inter-sentence silence
-                chunks = list(voice.synthesize(seg_text, syn_config=syn_cfg))
-                for i, chunk in enumerate(chunks):
-                    wav_file.writeframes(chunk.audio_int16_bytes)
-                    # Add silence between sentences (not after the last one in segment)
-                    if i < len(chunks) - 1 and sentence_silence > 0:
-                        wav_file.writeframes(make_silence(sentence_silence, sr))
-
-                # Add the {pause} marker silence between segments
-                if pause_after > 0:
-                    wav_file.writeframes(make_silence(pause_after, sr))
-    except Exception as exc:
-        print(f"  ERROR: {exc}", file=sys.stderr)
+        for segment, pause_after in split_on_pauses(text):
+            clip += google_tts.synthesize(segment, voice, prompt)
+            clip += google_tts.silence(pause_after)
+    except google_tts.TTSError as exc:
+        google_tts.report_error(out_path.relative_to(REPO_ROOT), exc)
         return False
-
+    google_tts.write_wav(out_path, clip)
     kib = out_path.stat().st_size // 1024
-    print(f"  generated  {out_path.relative_to(REPO_ROOT)}  ({kib} KiB)")
+    print(f"  generated  {out_path.relative_to(REPO_ROOT)}  ({kib} KiB)", flush=True)
     return True
 
 
@@ -217,6 +148,20 @@ def build_choices_text(node, lang):
     return " ".join(parts) if parts else None
 
 
+def story_clips(story, lang):
+    """Yield (clip name, text) for everything a story says in one language."""
+    for node_id, node in story.get("nodes", {}).items():
+        texts = node.get("text", {})
+        text = texts.get(lang, texts.get("en", ""))
+        if not text:
+            continue
+        yield node_id, text
+        if story.get("narrate_choices", True):
+            choices_text = build_choices_text(node, lang)
+            if choices_text:
+                yield f"{node_id}_choices", choices_text
+
+
 def main():
     parser = argparse.ArgumentParser(description="Generate TTS for Bodn Story Mode")
     parser.add_argument("--dry-run", action="store_true")
@@ -230,87 +175,50 @@ def main():
         print("No stories found in", STORIES_DIR)
         return
 
+    voices = json.loads(TTS_JSON.read_text())["voices"]
     hashes = load_hashes()
-    new_hashes = dict(hashes)
-    langs = [args.lang] if args.lang else list(VOICES.keys())
+    langs = [args.lang] if args.lang else list(voices)
 
     generated = skipped = errors = 0
 
     for story_id, story in stories:
         if args.story and story_id != args.story:
             continue
-        narrate_choices = story.get("narrate_choices", True)
-        prosody = story.get("prosody", {})
-        nodes = story.get("nodes", {})
-
-        print(f"\n=== Story: {story_id} ({len(nodes)} nodes) ===")
 
         for lang in langs:
-            if lang not in VOICES:
+            if lang not in voices:
                 print(f"  WARNING: unknown lang '{lang}' — skipping")
                 continue
+            voice = voices[lang]
+            prompt = story.get("tts_prompt", {}).get(lang, voice["story_prompt"])
+            print(f"\n=== Story: {story_id} {lang.upper()} ({voice['name']}) ===")
 
-            model_name = VOICES[lang]["model"]
-            voice = None  # lazy load
-
-            print(f"\n  --- {lang.upper()} ({model_name}) ---")
-
-            for node_id, node in nodes.items():
-                # Scene narration
-                text_dict = node.get("text", {})
-                text = text_dict.get(lang, text_dict.get("en", ""))
-                if not text:
-                    continue
-
-                # Output: build/story_tts_raw/{story_id}/{lang}/{node_id}.wav
-                out_path = OUTPUT_DIR / story_id / lang / f"{node_id}.wav"
-                hash_key = f"{story_id}/{lang}/{node_id}"
-                h = text_hash(text, prosody)
-
-                if not args.force and hashes.get(hash_key) == h and out_path.exists():
+            todo = []
+            for name, text in story_clips(story, lang):
+                path = OUTPUT_DIR / story_id / lang / f"{name}.wav"
+                hash_key = f"{story_id}/{lang}/{name}"
+                h = google_tts.clip_hash(text, voice, prompt)
+                if not args.force and hashes.get(hash_key) == h and path.exists():
                     skipped += 1
+                elif args.dry_run:
+                    print(f"  would generate  {path.relative_to(REPO_ROOT)}")
+                    generated += 1
                 else:
-                    if not args.dry_run and voice is None:
-                        voice = ensure_voice(model_name)
-                    ok = generate_wav(text, voice, out_path, args.dry_run, prosody)
+                    todo.append((hash_key, h, text, path))
+
+            if not todo:
+                continue
+            with ThreadPoolExecutor(google_tts.WORKERS) as pool:
+                results = pool.map(
+                    lambda job: generate_wav(job[2], voice, prompt, job[3]), todo
+                )
+                for (hash_key, h, _, _), ok in zip(todo, results):
                     if ok:
                         generated += 1
-                        if not args.dry_run:
-                            new_hashes[hash_key] = h
+                        hashes[hash_key] = h
+                        save_hashes(hashes)  # an interrupted run keeps its clips
                     else:
                         errors += 1
-
-                # Choice narration
-                if narrate_choices:
-                    choices_text = build_choices_text(node, lang)
-                    if choices_text:
-                        ch_path = (
-                            OUTPUT_DIR / story_id / lang / f"{node_id}_choices.wav"
-                        )
-                        ch_hash_key = f"{story_id}/{lang}/{node_id}_choices"
-                        ch_h = text_hash(choices_text, prosody)
-
-                        if (
-                            not args.force
-                            and hashes.get(ch_hash_key) == ch_h
-                            and ch_path.exists()
-                        ):
-                            skipped += 1
-                        else:
-                            if not args.dry_run and voice is None:
-                                voice = ensure_voice(model_name)
-                            ok = generate_wav(
-                                choices_text, voice, ch_path, args.dry_run, prosody
-                            )
-                            if ok:
-                                generated += 1
-                                if not args.dry_run:
-                                    new_hashes[ch_hash_key] = ch_h
-                            else:
-                                errors += 1
-
-    if not args.dry_run and new_hashes != hashes:
-        save_hashes(new_hashes)
 
     label = "Would generate" if args.dry_run else "Generated"
     print(f"\n{label}: {generated}  |  Up-to-date: {skipped}  |  Errors: {errors}")
