@@ -1,8 +1,31 @@
 {
   "voices": {
-    "sv": { "model": "sv_SE-alma-medium" },
-    "en": { "model": "en_US-amy-medium" }
+    "sv": {
+      "name": "Sulafat",
+      "model": "gemini-2.5-pro-tts",
+      "locale": "sv-SE",
+      "prompt": "Läs som en varm svensk förskollärare för små barn. Tydlig rikssvenska, lugnt tempo, en tydlig paus efter varje punkt.",
+      "story_prompt": "Läs som en varm svensk förskollärare som läser en saga för små barn. Tydlig rikssvenska, lugnt tempo, en tydlig paus efter varje punkt."
+    },
+    "en": {
+      "name": "Sulafat",
+      "model": "gemini-2.5-pro-tts",
+      "locale": "en-US",
+      "prompt": "Read like a warm preschool teacher to small children. Clear, calm pace, a clear pause after every full stop.",
+      "story_prompt": "Read like a warm preschool teacher telling small children a story. Clear, calm pace, a clear pause after every full stop."
+    }
   },
+  "groups": [
+    ["num_0", "num_1", "num_2", "num_3", "num_4", "num_5", "num_6", "num_7", "num_8", "num_9", "num_10"],
+    ["num_11", "num_12", "num_13", "num_14", "num_15", "num_16", "num_17", "num_18", "num_19", "num_20"],
+    ["math_plus", "math_minus", "math_is"]
+  ],
+  "bilingual": [
+    "sortera_label_cat", "sortera_label_dog", "sortera_label_rabbit", "sortera_label_bird",
+    "sortera_label_fish", "sortera_label_horse", "sortera_label_cow", "sortera_label_frog",
+    "sortera_label_car", "sortera_label_bus", "sortera_label_firetruck", "sortera_label_ambulance",
+    "sortera_label_train", "sortera_label_taxi"
+  ],
   "keys": {
     "simon_watch":        { "storage": "sd" },
     "simon_watch_repeat": { "storage": "sd" },
@@ -133,7 +156,10 @@
     "overlay_goodnight":  { "storage": "flash" }
   },
   "overrides": {
-    "sv": {},
+    "sv": {
+      "bat_low": "Batteriet är lågt!",
+      "space_freeplay_on": "Fri lek är på. Inga uppdrag nu."
+    },
     "en": {}
   }
 }

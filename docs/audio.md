@@ -67,9 +67,23 @@ ffmpeg -i input.mp3 -ar 16000 -ac 1 -sample_fmt s16 -acodec pcm_s16le output.wav
 
 ## TTS (text-to-speech)
 
-Spoken instructions and feedback are generated offline with [Piper TTS](https://github.com/rhasspy/piper)
-and played back as regular WAV files. Swedish (`sv_SE-nst-medium`) is the default voice;
-English (`en_US-amy-medium`) is secondary.
+Spoken instructions and feedback are generated on the host with
+[Google Cloud Text-to-Speech](https://cloud.google.com/text-to-speech/docs/gemini-tts)
+and played back as regular WAV files. The device never calls Google. One voice, Sulafat
+on Gemini 2.5 Pro TTS, speaks both Swedish (default) and English.
+
+Voice, model, locale and reading instructions are in `assets/audio/tts.json` under
+`voices`. Changing any of them regenerates the clips. Keep the instructions to a sentence
+or two: the model reads long ones aloud. Setup (gcloud and `GOOGLE_CLOUD_PROJECT`) is
+described in `tools/google_tts.py`.
+
+The model does not say a text the same way twice. Words that are played after one
+another (numbers, "plus", "is") are listed under `groups` in `tts.json`: each group is
+said in one request and cut apart, which keeps pace and tone alike. Keys under
+`bilingual` hold one word in both languages ("katt, cat"): each word is said by the voice
+of its own language and the two are joined. The generators ask
+again for takes that are empty or far too long, but they cannot hear a mispronounced
+word, so listen to new clips.
 
 ### Workflow
 
@@ -80,7 +94,7 @@ uv run python tools/generate_tts.py
 # 2. Generate story narration TTS from story scripts
 uv run python tools/generate_story_tts.py
 
-# 3. Convert all TTS to device format (16 kHz mono PCM, loudness-normalised)
+# 3. Convert all TTS to device format (16 kHz mono PCM; the level is already set by tools/google_tts.py)
 uv run python tools/convert_audio.py
 
 # 4. Sync to SD card (or use sd-sync.py which runs all steps above)
@@ -109,7 +123,7 @@ Output goes to `build/story_tts/{lang}/story_{id}_{node}.wav` and is converted
 into `build/tts_converted/` alongside i18n TTS — both end up in the same
 `/sd/sounds/tts/{lang}/` directory on the card and are found by `tts.say()`.
 
-Story TTS supports storytelling prosody (slower pace, sentence pauses) and
+Stories are read with their own instructions (`story_prompt` in `tts.json`), and support
 `{pause}` / `{pause 1.5}` markers in story text for dramatic pauses.
 
 ### i18n TTS key allowlist
@@ -149,7 +163,7 @@ assets/stories/<id>/recordings/<lang>/<node>_choices.wav  # choice narration
 Filenames must exactly match the corresponding TTS output (same `<key>` as in
 `assets/audio/tts.json`, same `<node>` as in the story script). Recordings may
 be any format ffmpeg can decode — `convert_audio.py` normalises to 16 kHz mono
-PCM and applies the same EBU R128 loudness target as TTS, so recorded lines
+PCM and applies an EBU R128 loudness target close to the level of the TTS, so recorded lines
 match the surrounding generated audio.
 
 ### Resolution order
