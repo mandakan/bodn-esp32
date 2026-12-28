@@ -98,8 +98,8 @@ STORY = {
    uv run python tools/generate_story_tts.py --dry-run       # preview
    uv run python tools/generate_story_tts.py                  # all stories
    ```
-   Output: `build/story_tts_raw/<story_id>/{sv,en}/*.wav` at
-   24 kHz.
+   Output: `assets/stories/<story_id>/tts/{sv,en}/*.wav`. Commit the
+   clips with `assets/stories/tts_hashes.json`.
 4. Convert to device format (16 kHz mono PCM) and assemble the package:
    ```bash
    uv run python tools/convert_audio.py

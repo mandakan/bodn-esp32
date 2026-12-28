@@ -34,7 +34,7 @@ import wave
 from array import array
 
 URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
-SAMPLE_RATE = 24000
+SAMPLE_RATE = 16000  # what the device plays
 WORKERS = 6  # requests at once; the quota is per minute
 
 FRAME = SAMPLE_RATE // 100  # 10 ms

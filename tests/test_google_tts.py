@@ -2,6 +2,7 @@
 import json
 import math
 import sys
+import wave
 from array import array
 from pathlib import Path
 
@@ -114,3 +115,21 @@ def test_bilingual_keys_hold_one_word_in_each_language():
         assert key in manifest["keys"] and key not in grouped
         assert sv[key].split(", ") == en[key].split(", ")[::-1]
         assert len(sv[key].split(", ")) == 2
+
+
+def test_committed_clips_are_in_device_format():
+    clips = [*generate_tts.CLIPS_DIR.rglob("*.wav")]
+    clips += generate_story_tts.STORIES_DIR.glob("*/tts/*/*.wav")
+    assert clips
+    for path in clips:
+        with wave.open(str(path), "rb") as wav:
+            form = (wav.getframerate(), wav.getnchannels(), wav.getsampwidth())
+        assert form == (16000, 1, 2), path
+
+
+@pytest.mark.parametrize("tool", [generate_tts, generate_story_tts])
+def test_committed_clips_say_the_current_text(tool, monkeypatch, capsys):
+    """A text, voice or instruction changed: run the generator, commit the clips."""
+    monkeypatch.setattr(sys, "argv", ["tool", "--dry-run"])
+    tool.main()
+    assert "would generate" not in capsys.readouterr().out

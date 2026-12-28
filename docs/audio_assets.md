@@ -27,6 +27,7 @@ assets/audio/                        ← source side (this repo)
   soundboard.json                    ← single source of truth (see below)
   kits.json                          ← drum kit manifest for Sequencer mode (see below)
   sources.tsv                        ← attribution / license log
+  tts/{sv,en}/                       ← generated i18n TTS, device format, committed
   source/
     soundboard/                      ← original downloaded files, any format
     soundboard/arcade/               ← arcade button source files
@@ -45,9 +46,8 @@ build/                               ← SD-bound (generated, not committed)
     kits/                            ← converted drum kit WAVs (one subdirectory per kit)
       basic/                         ← starter kit (kick, snare, hihat, tom, crash)
     music/                           ← converted music WAVs
-  tts/{sv,en}/                       ← i18n TTS staging (from generate_tts.py)
-  story_tts/{sv,en}/                 ← story TTS staging (from generate_story_tts.py)
-  tts_converted/{sv,en}/             ← final converted TTS (i18n + story merged)
+  tts_converted/{sv,en}/             ← i18n TTS for the SD card
+  stories/{id}/                      ← story packages (script + TTS + recordings)
 ```
 
 `firmware/sounds/` (flash) is committed so deploying to a fresh device requires no build step — UI SFX and safety TTS are always available. Soundboard, arcade, and music are SD-only; run `tools/sd-sync.py` to build and copy them to the card. Source files in `assets/audio/source/` are **gitignored for CC0 downloads** (they are re-fetchable from `sources.tsv`) — commit your own recordings directly or via git-lfs.
@@ -79,9 +79,9 @@ Batch-converts all source files to device format (16 kHz, mono, 16-bit PCM WAV) 
 | **Drum kits** | `assets/audio/source/` (paths from `kits.json`) | `build/sounds/kits/{kit_name}/` | SD |
 | SFX | `assets/audio/source/sfx/` | `firmware/sounds/sfx/` | Flash |
 | Music | `assets/audio/source/music/` | `build/sounds/music/` | SD |
-| Flash TTS | `assets/audio/source/tts/` | `firmware/sounds/tts/` | Flash |
-| SD TTS (i18n) | `build/tts/` | `build/tts_converted/` | SD |
-| Story TTS | `build/story_tts/` | `build/tts_converted/` | SD |
+| Flash TTS | `assets/audio/tts/` | `firmware/sounds/tts/` | Flash |
+| SD TTS (i18n) | `assets/audio/tts/` | `build/tts_converted/` | SD |
+| Story TTS | `assets/stories/{id}/tts/` | `build/stories/{id}/tts/` | SD |
 
 ```bash
 uv run python tools/convert_audio.py             # convert everything
@@ -97,8 +97,8 @@ Generates TTS narration for Story Mode. Discovers stories from `assets/stories/*
 and the built-in flash story, extracts per-node text and choice labels, and generates WAVs
 via Google Cloud Text-to-Speech with the `story_prompt` instructions in `assets/audio/tts.json`.
 
-Output: `build/story_tts/{lang}/story_{id}_{node}.wav` (+ `_choices.wav` variants).
-Converted to `build/tts_converted/` by `convert_audio.py`, then synced to SD card.
+Output: `assets/stories/{id}/tts/{lang}/{node}.wav` (+ `_choices.wav` variants), committed.
+Copied to `build/stories/{id}/` by `convert_audio.py`, then synced to SD card.
 
 ```bash
 uv run python tools/generate_story_tts.py                # generate all

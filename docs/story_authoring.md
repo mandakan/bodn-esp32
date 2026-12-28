@@ -255,7 +255,7 @@ assets/stories/my_story/
         splash.wav
 
 # After TTS generation:
-build/story_tts_raw/my_story/
+assets/stories/my_story/tts/
     sv/opening.wav
     sv/opening_choices.wav
     en/opening.wav

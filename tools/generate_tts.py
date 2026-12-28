@@ -6,11 +6,13 @@ Reads assets/audio/tts.json (key allowlist + voice config), pulls text from
 firmware/bodn/lang/{sv,en}.py STRINGS dicts, and generates WAV files with Google
 Cloud Text-to-Speech. Setup and voice: see tools/google_tts.py.
 
-Flash keys → assets/audio/source/tts/{lang}/{key}.wav  (picked up by convert_audio.py)
-SD keys    → build/tts/{lang}/{key}.wav                 (copy to SD card after converting)
+Every key → assets/audio/tts/{lang}/{key}.wav, finished 16 kHz mono PCM.
 
-Incremental: hashes of text and voice are cached in build/tts_hashes.json, next to
-the clips they describe. Unchanged keys are skipped unless --force is given.
+Commit the clips together with assets/audio/tts_hashes.json. No two takes are the
+same, so a clip that was listened to and approved cannot be generated again.
+convert_audio.py copies them to firmware/sounds/tts/ (flash) or build/ (SD card).
+
+Incremental: the hashes file holds text and voice of every clip. Unchanged keys are skipped unless --force is given.
 
 Keys listed together under "groups" in tts.json are said in one request and cut
 apart, so that words played after one another sound alike. A group is always
@@ -42,9 +44,8 @@ REPO_ROOT = Path(__file__).parent.parent
 FIRMWARE_DIR = REPO_ROOT / "firmware"
 ASSETS_AUDIO = REPO_ROOT / "assets" / "audio"
 TTS_JSON = ASSETS_AUDIO / "tts.json"
-FLASH_SOURCE_DIR = ASSETS_AUDIO / "source" / "tts"
-SD_STAGING_DIR = REPO_ROOT / "build" / "tts"
-HASHES_JSON = REPO_ROOT / "build" / "tts_hashes.json"
+CLIPS_DIR = ASSETS_AUDIO / "tts"
+HASHES_JSON = ASSETS_AUDIO / "tts_hashes.json"
 BILINGUAL_PAUSE = 0.15  # added between the two words, on top of their own silence
 
 # Add firmware/ to sys.path so we can import bodn.lang.{sv,en}
@@ -112,9 +113,8 @@ def generate(batch, voice):
     return [key for key, _, _ in batch]
 
 
-def output_path(key, meta, lang):
-    flash = meta.get("storage", "sd") == "flash"
-    return (FLASH_SOURCE_DIR if flash else SD_STAGING_DIR) / lang / f"{key}.wav"
+def output_path(key, lang):
+    return CLIPS_DIR / lang / f"{key}.wav"
 
 
 def generate_bilingual(manifest, hashes, langs, only_key, force, dry_run):
@@ -134,7 +134,7 @@ def generate_bilingual(manifest, hashes, langs, only_key, force, dry_run):
             words[lang].append(strings[key].split(", ")[0])
             if lang in langs:
                 h = google_tts.clip_hash(strings[key], voices[lang], voice_id)
-                path = output_path(key, manifest["keys"][key], lang)
+                path = output_path(key, lang)
                 jobs.append((key, lang, path, h))
 
     if not force and all(
@@ -230,7 +230,7 @@ def main():
                     print(f"  skip  {key}  (contains placeholder: {text!r})")
                     continue
 
-                path = output_path(key, keys[key], lang)
+                path = output_path(key, lang)
                 batch.append((key, text, path))
 
                 h = google_tts.clip_hash(text, voice, voice["prompt"])
