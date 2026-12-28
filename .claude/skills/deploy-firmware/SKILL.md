@@ -34,8 +34,9 @@ Under the hood it calls `tools/sync.sh` (USB via `mpremote`) or
 `tools/ota-push.py` (WiFi via HTTP). Both are delta-aware via
 `.ota-hashes.json`.
 
-- **USB** (`sync.sh`): one `mpremote fs cp -r . :/` + `reset`. Slow per-file
-  roundtrip but always works when a cable is attached.
+- **USB** (`sync.sh`): `usb_prepare.py` resets the board and stops it at a
+  prompt, then one `mpremote fs cp -r . :/` + `reset`. Slow per-file roundtrip
+  but always works when a cable is attached.
 - **WiFi HTTP** (`ota-push.py`): per-file POST to `/api/upload` with retry,
   writes directly to the live path (no staging) so the VFS partition
   doesn't need headroom for a second copy. Fastest for few-files-changed

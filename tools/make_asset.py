@@ -209,6 +209,9 @@ def rasterize_image(image_path: str, width: int, bpp: int) -> bytes:
     path = Path(image_path)
 
     if path.suffix.lower() == ".svg":
+        import cairo_env
+
+        cairo_env.setup()
         try:
             import cairosvg
         except ImportError:

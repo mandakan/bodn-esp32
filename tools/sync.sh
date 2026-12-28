@@ -13,20 +13,16 @@
 #
 # Reliability notes
 # -----------------
-# mpremote's raw-REPL entry sends Ctrl-D (soft reset) then waits ≤ 10 s for
-# the `raw REPL` banner. Our normal boot (5 s safe-window + WiFi + NTP +
-# display init) exceeds that budget, so sync would fail with
-# `could not enter raw repl`.
-#
-# We sidestep the race by making the Ctrl-C path in boot.py / main.py drop
-# `/skip_main` and `/fast_boot` flag files. Once those are present the next
-# boot finishes in well under 10 s and mpremote can enter raw REPL reliably.
-# See firmware/boot.py `_abort_boot()` and firmware/main.py's
-# `except KeyboardInterrupt` handler.
+# mpremote normally soft-resets the board and waits <= 10 s for a raw REPL.
+# Our boot (5 s safe window + WiFi + NTP + display init) takes longer, so that
+# fails with `could not enter raw repl`. tools/usb_prepare.py resets the board
+# and stops it at an idle prompt first; `resume` then tells mpremote not to
+# reset it again.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-MPREMOTE="uv run mpremote connect auto"
+PORT="$(cd "$ROOT" && uv run python tools/usb_prepare.py)"
+MPREMOTE="uv run mpremote connect $PORT resume"
 
 # Targeted single/multi-file sync. Everything that isn't a flag is a
 # path; resolve each to a (local_path, device_path) pair and issue a

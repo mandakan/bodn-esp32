@@ -120,6 +120,9 @@ def find_openmoji_svg(codepoint: str, openmoji_dir: Path) -> Path | None:
 
 def render_emoji_png(svg_path: Path, size_px: int) -> bytes:
     """Rasterise an OpenMoji SVG to PNG bytes at the given size."""
+    import cairo_env
+
+    cairo_env.setup()
     import cairosvg
 
     return cairosvg.svg2png(
