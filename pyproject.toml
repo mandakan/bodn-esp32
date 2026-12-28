@@ -25,6 +25,12 @@ target-version = ["py312"]
 # (line-length=88) match what CI uses.
 [tool.ruff]
 
+# Ruff 0.17 enables many more rules by default. Keep the earlier default set:
+# several of the new ones suggest rewrites that are slower on MicroPython
+# (e.g. max() instead of a comparison in a drawing loop).
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["firmware"]
