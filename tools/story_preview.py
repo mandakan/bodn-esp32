@@ -23,9 +23,8 @@ from urllib.parse import parse_qs, urlparse
 
 REPO_ROOT = Path(__file__).parent.parent
 STORIES_DIR = REPO_ROOT / "assets" / "stories"
-TTS_DIR = REPO_ROOT / "build" / "story_tts"
 FIRMWARE_SOUNDS = REPO_ROOT / "firmware" / "sounds"
-BUILD_TTS = REPO_ROOT / "build" / "tts"
+I18N_TTS = REPO_ROOT / "assets" / "audio" / "tts"
 ASSETS_SOURCE = REPO_ROOT / "assets" / "audio" / "source"
 TTS_JSON = REPO_ROOT / "assets" / "audio" / "tts.json"
 SOUNDBOARD_JSON = REPO_ROOT / "assets" / "audio" / "soundboard.json"
@@ -67,7 +66,7 @@ def story_to_json(story):
         "age_min": story.get("age_min", 0),
         "age_max": story.get("age_max", 0),
         "estimated_minutes": story.get("estimated_minutes", 0),
-        "narrate_choices": story.get("narrate_choices", False),
+        "narrate_choices": story.get("narrate_choices", True),
         "start": story["start"],
         "nodes": story["nodes"],
     }
@@ -465,7 +464,7 @@ function render() {{
   const node = s.nodes[currentNode];
 
   const moodColor = MOOD_COLORS[node.mood] || MOOD_COLORS.calm;
-  const ttsKey = `story_${{s.id}}_${{currentNode}}`;
+  const ttsKey = `${{s.id}}/${{currentNode}}`;
 
   let html = '';
 
@@ -561,8 +560,8 @@ if (sel.options.length) loadStory(sel.options[0].value);
 
 WAV_DIRS = {
     "soundboard": FIRMWARE_SOUNDS,
-    "tts_game": BUILD_TTS,
-    "tts_story": TTS_DIR,
+    "tts_game": I18N_TTS,
+    "tts_story": STORIES_DIR,
     "source": ASSETS_SOURCE,
 }
 
@@ -648,9 +647,9 @@ def scan_audio_assets():
     stories = discover_stories()
     for sid, story in stories.items():
         for node_id, node in story.get("nodes", {}).items():
-            story_tts_keys.add(f"story_{sid}_{node_id}")
-            if node.get("choices") and story.get("narrate_choices", False):
-                story_tts_keys.add(f"story_{sid}_{node_id}_choices")
+            story_tts_keys.add(f"{sid}/{node_id}")
+            if node.get("choices") and story.get("narrate_choices", True):
+                story_tts_keys.add(f"{sid}/{node_id}_choices")
 
     # 1. Soundboard banks
     for bank_dir in sorted(FIRMWARE_SOUNDS.glob("bank_*")):
@@ -702,9 +701,9 @@ def scan_audio_assets():
                     }
                 )
 
-    # 3. TTS game (build/tts/)
-    if BUILD_TTS.exists():
-        for lang_dir in sorted(BUILD_TTS.iterdir()):
+    # 3. TTS game (assets/audio/tts/)
+    if I18N_TTS.exists():
+        for lang_dir in sorted(I18N_TTS.iterdir()):
             if not lang_dir.is_dir():
                 continue
             for wav in sorted(lang_dir.glob("*.wav")):
@@ -729,13 +728,11 @@ def scan_audio_assets():
                     }
                 )
 
-    # 4. Story TTS (build/story_tts/)
-    if TTS_DIR.exists():
-        for lang_dir in sorted(TTS_DIR.iterdir()):
-            if not lang_dir.is_dir():
-                continue
+    # 4. Story TTS (assets/stories/{id}/tts/)
+    if STORIES_DIR.exists():
+        for lang_dir in sorted(STORIES_DIR.glob("*/tts/*")):
             for wav in sorted(lang_dir.glob("*.wav")):
-                key = wav.stem
+                key = f"{lang_dir.parent.parent.name}/{wav.stem}"
                 meta = wav_metadata(wav)
                 used = key in story_tts_keys
                 assets.append(
@@ -1140,7 +1137,13 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             return
 
         if parsed.path.startswith("/tts/"):
-            self._serve_wav(TTS_DIR / parsed.path[5:])
+            # /tts/{lang}/{story_id}/{node}.wav
+            parts = parsed.path[5:].split("/")
+            if len(parts) != 3 or ".." in parts:
+                self.send_error(404)
+                return
+            lang, story_id, name = parts
+            self._serve_wav(STORIES_DIR / story_id / "tts" / lang / name)
             return
 
         if parsed.path.startswith("/wav/"):

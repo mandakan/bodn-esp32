@@ -135,7 +135,7 @@ def build_sd_assets(force: bool = False) -> bool:
         print("WARNING: Story TTS generation had errors (continuing anyway)")
         ok = False
 
-    # Step 3: Convert all audio (includes SD TTS staging → build/tts_converted/)
+    # Step 3: Convert all audio (and copy the speech clips to build/)
     print("\n>>> Step 3/5: Convert audio assets")
     extra = ["--force"] if force else []
     if not run_tool("convert_audio.py", extra):

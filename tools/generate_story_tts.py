@@ -6,14 +6,15 @@ Discovers story scripts from assets/stories/*/script.py, extracts narration
 text and choice labels per language, and generates WAV files with Google Cloud
 Text-to-Speech. Setup: see tools/google_tts.py. Voice: assets/audio/tts.json.
 
-Output (per-story directories, 24 kHz):
-  Scene narration → build/story_tts_raw/{story_id}/{lang}/{node_id}.wav
-  Choice labels   → build/story_tts_raw/{story_id}/{lang}/{node_id}_choices.wav
+Output, finished 16 kHz mono PCM next to each story's script:
+  Scene narration → assets/stories/{story_id}/tts/{lang}/{node_id}.wav
+  Choice labels   → assets/stories/{story_id}/tts/{lang}/{node_id}_choices.wav
 
-These are converted to 16 kHz PCM by convert_audio.py and assembled into
-self-contained story packages under build/stories/.
+Commit the clips together with assets/stories/tts_hashes.json. No two takes are the
+same, so a clip that was listened to and approved cannot be generated again.
+convert_audio.py assembles self-contained story packages under build/stories/.
 
-Incremental: hashes of text and voice are cached in build/story_tts_hashes.json.
+Incremental: the hashes file holds text and voice of every clip.
 
 Usage:
   uv run python tools/generate_story_tts.py
@@ -34,8 +35,7 @@ import google_tts
 
 REPO_ROOT = Path(__file__).parent.parent
 STORIES_DIR = REPO_ROOT / "assets" / "stories"
-OUTPUT_DIR = REPO_ROOT / "build" / "story_tts_raw"
-HASHES_JSON = REPO_ROOT / "build" / "story_tts_hashes.json"
+HASHES_JSON = STORIES_DIR / "tts_hashes.json"
 TTS_JSON = REPO_ROOT / "assets" / "audio" / "tts.json"
 
 # Silence inserted where the author places a {pause} marker (seconds).
@@ -195,7 +195,7 @@ def main():
 
             todo = []
             for name, text in story_clips(story, lang):
-                path = OUTPUT_DIR / story_id / lang / f"{name}.wav"
+                path = STORIES_DIR / story_id / "tts" / lang / f"{name}.wav"
                 hash_key = f"{story_id}/{lang}/{name}"
                 h = google_tts.clip_hash(text, voice, prompt)
                 if not args.force and hashes.get(hash_key) == h and path.exists():

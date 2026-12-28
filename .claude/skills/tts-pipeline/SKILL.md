@@ -21,6 +21,11 @@ Setup once: `gcloud auth login`, a Google Cloud project with
 - Two takes are never the same. Do not use `--force` on clips someone has
   listened to and approved; regenerate one with `--key KEY --force` instead
   (a key in a group brings its whole group).
+- Clips are committed in device format (`assets/audio/tts/`,
+  `assets/stories/{id}/tts/`) with their `tts_hashes.json`. Only changed texts are
+  generated, so building an SD card from a clone needs no Google account. After a
+  text change, run the generator and commit the clips: `test_google_tts.py` fails
+  until then.
 - Listen to every new clip. The tools catch empty and overlong takes, not wrong
   pronunciation.
 
@@ -31,8 +36,8 @@ Allowlist + voice config: `assets/audio/tts.json`.
 
 - **Flash keys** (safety-critical, must work without SD):
   `bat_critical`, `bat_low`, `overlay_goodnight`.
-  Output: `assets/audio/source/tts/{lang}/` → `firmware/sounds/tts/`.
-- **SD keys** (game-mode-specific): stage in `build/tts/` → `build/tts_converted/`.
+  Copied to `firmware/sounds/tts/`.
+- **SD keys** (game-mode-specific): copied to `build/tts_converted/`.
 
 ```bash
 uv run python tools/generate_tts.py                  # all keys, all languages
@@ -46,7 +51,7 @@ Runtime lookup: `from bodn.tts import say; say("simon_watch")`.
 ## Story TTS (narration + choice labels)
 
 Source: `assets/stories/*/script.py`.
-Output: `build/story_tts_raw/{story_id}/{lang}/` → packaged into
+Output: `assets/stories/{story_id}/tts/{lang}/` (committed) → packaged into
 `build/stories/{story_id}/` (`script.py` + `tts/{lang}/*.wav`).
 
 ```bash
